@@ -1,26 +1,54 @@
 @import "tailwindcss";
+/* Built-in themes off: the app is always light, even when the phone is in dark mode. */
+@plugin "daisyui" {
+  themes: false;
+}
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Al Shaheen Auto Hub brand, from alshaheenautohub.com */
+@plugin "daisyui/theme" {
+  name: "alshaheen";
+  default: true;
+  prefersdark: false;
+  color-scheme: light;
+  --color-base-100: #ffffff;
+  --color-base-200: #f8fafc;
+  --color-base-300: #e2e8f0;
+  --color-base-content: #0f172a;
+  --color-primary: #dc2626;
+  --color-primary-content: #ffffff;
+  --color-neutral: #020617;
+  --color-neutral-content: #ffffff;
+  --color-secondary: #1e3a8a;
+  --color-secondary-content: #ffffff;
+  --color-accent: #fbbf24;
+  --color-accent-content: #020617;
+  --color-success: #047857;
+  --color-success-content: #ffffff;
+  --color-error: #dc2626;
+  --color-error-content: #ffffff;
+  --radius-selector: 2rem;
+  --radius-field: 1rem;
+  --radius-box: 1.5rem;
+  --border: 1px;
+  --depth: 0;
+  --noise: 0;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-numeric: var(--font-grotesk), var(--font-jakarta), sans-serif;
+  --color-star: #fbbf24;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    @apply bg-base-200 font-sans text-slate-600;
+  }
+  :focus-visible:not([tabindex="-1"]) {
+    outline: 3px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 }
