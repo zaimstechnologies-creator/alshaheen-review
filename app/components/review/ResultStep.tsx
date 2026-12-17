@@ -2,9 +2,7 @@
 
 import { useState } from "react";
 import { motion } from "motion/react";
-import { FaWhatsapp } from "react-icons/fa6";
 import { LuPencil, LuRefreshCw, LuStar } from "react-icons/lu";
-import { WHATSAPP_URL } from "@/lib/config";
 import { cn } from "@/lib/cn";
 import { GarageLoader } from "../ui/GarageLoader";
 
@@ -115,27 +113,6 @@ export function ResultStep(props: Props) {
           </div>
         </div>
       </motion.div>
-
-      <motion.p
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.6 }}
-        className="mt-5 text-center text-sm text-slate-500"
-      >
-        We&apos;ll copy it for you. On Google, tap {rating} star{rating > 1 && "s"}, paste and post.
-      </motion.p>
-
-      {rating <= 2 && (
-        <a
-          href={WHATSAPP_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="alert mt-5 border-base-300 bg-base-100 text-sm text-slate-600"
-        >
-          <FaWhatsapp className="size-5 shrink-0 text-success" />
-          Sorry we let you down. Message our manager on WhatsApp and we&apos;ll put it right.
-        </a>
-      )}
     </>
   );
 }
