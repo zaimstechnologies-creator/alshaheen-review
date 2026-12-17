@@ -37,6 +37,8 @@ const ORDER: Step[] = ["rate", "details", "result"];
 export function ReviewFlow() {
   const flow = useReviewFlow();
   const [copied, setCopied] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const [copyError, setCopyError] = useState("");
   // The garage scene must finish before the review shows. Reduced-motion users skip it.
   const [sceneDone, setSceneDone] = useState(false);
   const reduceMotion = useReducedMotion();
@@ -49,11 +51,24 @@ export function ReviewFlow() {
   function write(previous?: string) {
     setSceneDone(false);
     setCopied(false);
+    setCopyError("");
     flow.generate(previous);
   }
 
   async function copyAndOpenGoogle() {
-    setCopied(await copyText(flow.review));
+    if (copying) return;
+
+    setCopying(true);
+    setCopyError("");
+    const didCopy = await copyText(flow.review);
+    setCopied(didCopy);
+    setCopying(false);
+
+    if (!didCopy) {
+      setCopyError("Copy failed. Tap again to retry.");
+      return;
+    }
+
     window.setTimeout(() => window.location.assign(GOOGLE_REVIEW_URL), 900);
   }
 
@@ -61,9 +76,15 @@ export function ReviewFlow() {
     rate: { label: "Next", icon: null, disabled: !flow.canContinue, onClick: () => flow.setStep("details") },
     details: { label: "Write my review", icon: LuSparkles, disabled: !flow.canGenerate, onClick: () => write() },
     result: {
-      label: copied ? "Copied. Opening Google…" : "Copy review & continue to Google",
+      label: copying
+        ? "Copying…"
+        : copyError
+          ? copyError
+          : copied
+            ? "Copied. Opening Google…"
+            : "Copy review & continue to Google",
       icon: copied ? LuCheck : LuCopy,
-      disabled: !revealed || flow.status !== "ready" || !flow.review.trim(),
+      disabled: copying || !revealed || flow.status !== "ready" || !flow.review.trim(),
       onClick: copyAndOpenGoogle,
     },
   }[flow.step];
