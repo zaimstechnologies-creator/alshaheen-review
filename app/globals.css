@@ -47,8 +47,29 @@
   body {
     @apply bg-base-200 font-sans text-slate-600;
   }
-  :focus-visible:not([tabindex="-1"]) {
-    outline: 3px solid var(--color-primary);
-    outline-offset: 2px;
+
+  /* Everything you can click shows a hand. Tailwind resets buttons to the arrow. */
+  button,
+  [role="button"],
+  [role="radio"],
+  [role="checkbox"],
+  [role="tab"],
+  [role="link"],
+  label[for],
+  summary,
+  select {
+    cursor: pointer;
   }
+  button:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+/* Keyboard focus ring, kept out of a layer so it beats daisyUI's .btn ring.
+   Navy, not brand red: a red ring around a selected (red-bordered) item read
+   as a broken double border. */
+:focus-visible:not([tabindex="-1"]) {
+  outline: 2px solid var(--color-secondary);
+  outline-offset: 3px;
 }
