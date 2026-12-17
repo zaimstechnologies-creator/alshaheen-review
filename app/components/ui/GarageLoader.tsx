@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
 import { LuMousePointer2, LuSparkle, LuWrench } from "react-icons/lu";
@@ -16,24 +16,38 @@ const CAPTIONS: Record<Phase, string> = {
   boost: "Here it comes!",
 };
 
-// Scene timeline in ms. Repair runs at least MIN_REPAIR_AT and keeps going until the review is ready.
+// Scene timeline in ms, all driven by timers (not animation-complete callbacks), so the
+// scene can't stall when the browser pauses animations, e.g. in a background tab.
+// Repair runs at least until MIN_REPAIR_AT and keeps going until the review is ready.
 const ARRIVE_AT = 700;
-const REPAIR_AT = 2100;
-const MIN_REPAIR_AT = 3200;
+const DRIVE_MS = 1700;
+const REPAIR_AT = ARRIVE_AT + DRIVE_MS;
+const MIN_REPAIR_AT = REPAIR_AT + 1100;
+const SLOW_AT = MIN_REPAIR_AT + 4000;
+const SHINE_MS = 900;
+const BOOST_MS = 750;
+
+// Where the car parks: its front bumper stops right at the sign's left edge.
+// Both are % of the scene width: the car is 40% wide, the sign spans 55%–95%.
+const PARK_LEFT = "15%";
 
 /**
- * Loading story: a tap, a damaged car drives slowly to the Al Shaheen sign, gets repaired,
- * turns glossy red and boosts away. Calls `onDone` once the review is `ready` and the car has left.
+ * Loading story: a tap, a damaged car drives to the Al Shaheen sign and parks in front of it,
+ * gets repaired, turns glossy red and boosts away. Calls `onDone` once the review is `ready`
+ * and the car has left.
  */
 export function GarageLoader({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const [phase, setPhase] = useState<Phase>("cursor");
   const [minRepairDone, setMinRepairDone] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const finish = useEffectEvent(onDone);
 
   useEffect(() => {
     const timers = [
       window.setTimeout(() => setPhase("arrive"), ARRIVE_AT),
       window.setTimeout(() => setPhase("repair"), REPAIR_AT),
       window.setTimeout(() => setMinRepairDone(true), MIN_REPAIR_AT),
+      window.setTimeout(() => setSlow(true), SLOW_AT),
     ];
     return () => timers.forEach(window.clearTimeout);
   }, []);
@@ -41,6 +55,20 @@ export function GarageLoader({ ready, onDone }: { ready: boolean; onDone: () => 
   // The repair ends once both the minimum show time and the review are done.
   const stage: Phase = phase === "repair" && minRepairDone && ready ? "shine" : phase;
   const damaged = stage === "cursor" || stage === "arrive" || stage === "repair";
+
+  // Shine, then boost, then hand over to the review.
+  useEffect(() => {
+    if (stage === "shine") {
+      const t = window.setTimeout(() => setPhase("boost"), SHINE_MS);
+      return () => window.clearTimeout(t);
+    }
+    if (stage === "boost") {
+      const t = window.setTimeout(() => finish(), BOOST_MS);
+      return () => window.clearTimeout(t);
+    }
+  }, [stage]);
+
+  const caption = stage === "repair" && slow ? "Adding the finishing touches…" : CAPTIONS[stage];
 
   return (
     <div aria-live="polite">
@@ -63,14 +91,13 @@ export function GarageLoader({ ready, onDone }: { ready: boolean; onDone: () => 
               ? { left: "-45%" }
               : stage === "boost"
                 ? { left: "130%" }
-                : { left: "6%" }
+                : { left: PARK_LEFT }
           }
           transition={
             stage === "boost"
-              ? { duration: 0.7, ease: [0.6, 0, 0.9, 0.4] }
-              : { duration: 1.4, ease: [0.2, 0.7, 0.3, 1] }
+              ? { duration: BOOST_MS / 1000 - 0.05, ease: [0.6, 0, 0.9, 0.4] }
+              : { duration: DRIVE_MS / 1000 - 0.1, ease: [0.25, 0.6, 0.3, 1] }
           }
-          onAnimationComplete={() => stage === "boost" && onDone()}
         >
           <motion.div
             // On the jack during repair, a little squat when it boosts.
@@ -88,7 +115,7 @@ export function GarageLoader({ ready, onDone }: { ready: boolean; onDone: () => 
             {stage === "boost" && <ExhaustFlame />}
             <Car moving={stage === "arrive" || stage === "boost"} damaged={damaged} className="w-full drop-shadow-md" />
             {stage === "repair" && <RepairCrew />}
-            {stage === "shine" && <Shine onDone={() => setPhase("boost")} />}
+            {stage === "shine" && <Shine />}
           </motion.div>
         </motion.div>
 
@@ -97,13 +124,13 @@ export function GarageLoader({ ready, onDone }: { ready: boolean; onDone: () => 
 
       <AnimatePresence mode="wait">
         <motion.p
-          key={stage}
+          key={caption}
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           className="mt-3 text-center text-sm font-semibold text-neutral"
         >
-          {CAPTIONS[stage]}
+          {caption}
         </motion.p>
       </AnimatePresence>
     </div>
@@ -223,15 +250,16 @@ function RepairBar({ ready }: { ready: boolean }) {
         <motion.div
           className="h-full rounded-full bg-gradient-to-r from-star to-primary"
           initial={{ width: "0%" }}
-          animate={ready ? { width: "100%" } : { width: ["0%", "85%"] }}
-          transition={ready ? { duration: 0.2 } : { duration: 1.1, ease: "easeOut" }}
+          // Fills fast, then keeps creeping towards 95% so a slow reply never looks frozen.
+          animate={ready ? { width: "100%" } : { width: ["0%", "60%", "95%"] }}
+          transition={ready ? { duration: 0.2 } : { duration: 20, times: [0, 0.06, 1], ease: "easeOut" }}
         />
       </div>
     </div>
   );
 }
 
-function Shine({ onDone }: { onDone: () => void }) {
+function Shine() {
   return (
     <>
       {[
@@ -246,7 +274,6 @@ function Shine({ onDone }: { onDone: () => void }) {
           initial={{ scale: 0, rotate: -90 }}
           animate={{ scale: [0, 1.3, 1], rotate: 0 }}
           transition={{ delay: 0.1 + i * 0.12, duration: 0.45 }}
-          onAnimationComplete={i === 2 ? onDone : undefined}
         >
           <LuSparkle className="size-5 fill-star" />
         </motion.span>
